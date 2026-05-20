@@ -57,7 +57,7 @@ export function FacePanel({
           ? t("editor.faceMlFailed")
           : faceStatus === "detecting"
             ? t("editor.detectingFaces")
-            : selectedLayer?.type !== "image"
+            : selectedLayer?.type !== "raster"
               ? t("editor.selectImageLayer")
               : faceDetections.length === 0
                 ? t("editor.noFacesFound")

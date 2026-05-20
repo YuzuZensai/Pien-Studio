@@ -13,7 +13,7 @@ export function buildFaceLabelOverlays(
   const layer = layers.find((item) => item.id === faceOverlayLayerId);
   if (!layer) return [];
 
-  const isImage = layer.type === "image";
+  const isImage = layer.type === "raster";
   const layerWidth = layer.width ?? (isImage ? Math.round(200 * layer.scale) : undefined);
   const layerHeight = layer.height ?? (isImage ? Math.round(150 * layer.scale) : undefined);
   if (!layerWidth || !layerHeight) return [];

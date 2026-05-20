@@ -17,7 +17,7 @@ describe("editor store", () => {
 
   it("imports and exports project json", () => {
     useEditorStore.getState().resetProject();
-    useEditorStore.getState().addLayerByType("image");
+    useEditorStore.getState().addLayerByType("raster");
     const json = useEditorStore.getState().exportProjectToJson();
 
     useEditorStore.getState().resetProject();
@@ -46,7 +46,7 @@ describe("editor store", () => {
 
   it("records pointer draft transforms in undo history on commit", () => {
     useEditorStore.getState().resetProject();
-    useEditorStore.getState().addLayerByType("image");
+    useEditorStore.getState().addLayerByType("raster");
     const initial = useEditorStore.getState().project.layers[0];
     expect(initial).toBeDefined();
 
@@ -63,7 +63,7 @@ describe("editor store", () => {
   it("reorders layers up and down", () => {
     useEditorStore.getState().resetProject();
     useEditorStore.getState().addLayerByType("text");
-    useEditorStore.getState().addLayerByType("image");
+    useEditorStore.getState().addLayerByType("raster");
     const layers = useEditorStore.getState().project.layers;
     const [first, second] = layers;
     expect(first.id).not.toBe(second.id);

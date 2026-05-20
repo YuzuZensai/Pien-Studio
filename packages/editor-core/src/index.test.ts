@@ -19,12 +19,14 @@ describe("editor-core", () => {
     const project = createProject("new");
     const updated = addLayer(project, {
       id: "l1",
-      type: "image",
+      type: "raster",
       x: 0,
       y: 0,
       scale: 1,
       rotation: 0,
       opacity: 1,
+      effects: [],
+      visible: true,
     });
 
     expect(updated.layers).toHaveLength(1);
@@ -41,6 +43,8 @@ describe("editor-core", () => {
       scale: 1,
       rotation: 0,
       opacity: 1,
+      effects: [],
+      visible: true,
     });
 
     const moved = moveLayer(project, "l1", { dx: 15, dy: -5 });
@@ -57,6 +61,8 @@ describe("editor-core", () => {
       scale: 1,
       rotation: 0,
       opacity: 1,
+      effects: [],
+      visible: true,
     });
 
     const updated = updateLayerTransform(project, "l1", { scale: 1.35, rotation: 22 });
@@ -74,6 +80,8 @@ describe("editor-core", () => {
       scale: 1,
       rotation: 0,
       opacity: 1,
+      effects: [],
+      visible: true,
     });
     const withSecond = addLayer(withFirst, {
       id: "l2",
@@ -83,6 +91,8 @@ describe("editor-core", () => {
       scale: 1,
       rotation: 0,
       opacity: 1,
+      effects: [],
+      visible: true,
     });
 
     const reordered = reorderLayer(withSecond, "l1", 1);

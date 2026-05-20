@@ -100,7 +100,7 @@ function makeLinkId(projectId: string, layerId: string): string {
 }
 
 function isBinaryLayer(layer: Layer): boolean {
-  return layer.type === "image" || layer.type === "sticker";
+  return layer.type === "raster" || layer.type === "sticker";
 }
 
 function inferMimeType(layer: Layer): string {

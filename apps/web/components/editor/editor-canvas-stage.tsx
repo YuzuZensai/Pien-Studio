@@ -1,8 +1,9 @@
 import React from "react";
-import type { FaceBlurMethod, Layer } from "@pien-studio/types";
+import type { Layer, LayerEffect } from "@pien-studio/types";
 import type { FaceDetectionOverlay } from "../../hooks/use-face-detection";
 import { CanvasRenderer } from "../canvas-renderer";
 import { CanvasContextMenu } from "./canvas-context-menu";
+import type { BrushOptions, BrushStroke } from "../../lib/brush-painter";
 
 type EditorCanvasStageProps = {
   isDark: boolean;
@@ -10,15 +11,13 @@ type EditorCanvasStageProps = {
   canvasWidth: number;
   canvasHeight: number;
   selectedLayerId: string | null;
-  tool: "pointer" | "hand" | "face";
+  tool: string;
+  onFillLayer?: (layerId: string, x: number, y: number) => void;
+  brushOptions?: BrushOptions;
+  onBrushCommit?: (layerId: string, stroke: BrushStroke) => void;
   faceDetections: FaceDetectionOverlay[];
   faceOverlayLayerId: string | null;
-  faceBlurPreview: {
-    layerId: string;
-    method: FaceBlurMethod;
-    amount: number;
-    regions: { x: number; y: number; width: number; height: number }[];
-  } | null;
+  faceBlurPreview: { layerId: string; effects: LayerEffect[] } | null;
   contextMenu: { x: number; y: number } | null;
   labels: { copy: string; cut: string; paste: string };
   onSelectLayer: (id: string | null) => void;
@@ -64,6 +63,9 @@ export function EditorCanvasStage(props: EditorCanvasStageProps) {
     onCopy,
     onCut,
     onPaste,
+    onFillLayer,
+    brushOptions,
+    onBrushCommit,
   } = props;
 
   return (
@@ -93,6 +95,9 @@ export function EditorCanvasStage(props: EditorCanvasStageProps) {
             onInteractionStart={onInteractionStart}
             onInteractionEnd={onInteractionEnd}
             onContextMenu={onContextMenu}
+            onFillLayer={onFillLayer}
+            brushOptions={brushOptions}
+            onBrushCommit={onBrushCommit}
             isDark={isDark}
             tool={tool}
             faceDetections={faceDetections}

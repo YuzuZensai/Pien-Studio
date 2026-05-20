@@ -92,7 +92,7 @@ export default function HomePage() {
         const base = createProject(title, "free");
         const projectWithImageCanvas = setCanvasSize(base, imageSize.width, imageSize.height);
 
-        const project = addLayer(projectWithImageCanvas, createLayer("image", {
+        const project = addLayer(projectWithImageCanvas, createLayer("raster", {
           name: file.name,
           sourceUri,
           x: 0,
