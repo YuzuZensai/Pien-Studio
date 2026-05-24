@@ -27,7 +27,8 @@ export function hasProjectChanged(left: Project, right: Project): boolean {
       a.height !== b.height ||
       a.scale !== b.scale ||
       a.rotation !== b.rotation ||
-      a.opacity !== b.opacity
+      a.opacity !== b.opacity ||
+      a.visible !== b.visible
     ) {
       return true;
     }

@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "fake-indexeddb/auto";
-import { getProjectById, loadProjects } from "./index";
+import { deleteProject, duplicateProject, getProjectById, loadProjects, saveProjects, upsertProject } from "./index";
 import type { Project } from "@pien-studio/types";
 
 const DB_NAME = "pien.db";
@@ -60,6 +60,25 @@ async function readRawProject(projectId: string): Promise<Project | undefined> {
   return record;
 }
 
+async function readStoreCount(storeName: string): Promise<number> {
+  const openRequest = indexedDB.open(DB_NAME, DB_VERSION);
+  openRequest.onupgradeneeded = () => ensureSchema(openRequest.result);
+  const db = await requestToPromise(openRequest);
+  const tx = db.transaction(storeName, "readonly");
+  const count = await requestToPromise(tx.objectStore(storeName).count());
+  db.close();
+  return count;
+}
+
+async function resetDatabase(): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve();
+  });
+}
+
 function makeMalformedProject(id: string): Project {
   const now = new Date().toISOString();
   return {
@@ -80,6 +99,7 @@ function makeMalformedProject(id: string): Project {
         scale: 0,
         rotation: 720.4,
         opacity: 0.75,
+        visible: true,
         effects: [],
       },
     ],
@@ -121,14 +141,43 @@ function makeFaceBlurProject(id: string): Project {
   };
 }
 
+function makeAssetProject(id: string, sourceUri = "data:image/png;base64,aGVsbG8="): Project {
+  const now = new Date().toISOString();
+  return {
+    id,
+    title: id,
+    createdAt: now,
+    updatedAt: now,
+    aspectRatio: "1:1",
+    canvas: { width: 100, height: 100, unit: "px" },
+    layers: [
+      {
+        id: "image-1",
+        type: "raster",
+        sourceUri,
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+        scale: 1,
+        rotation: 0,
+        opacity: 1,
+        visible: true,
+        effects: [],
+      },
+    ],
+  };
+}
+
 describe("storage read flows", () => {
-  beforeAll(async () => {
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase(DB_NAME);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => resolve();
-    });
+  beforeEach(async () => {
+    await resetDatabase();
+    vi.spyOn(URL, "createObjectURL").mockImplementation((obj: Blob | MediaSource) => `blob:test-${"size" in obj ? obj.size : "media"}`);
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("loadProjects hydrates normalized values without persisting writes", async () => {
@@ -173,4 +222,58 @@ describe("storage read flows", () => {
     expect(listedRegion?.sourceWidth).toBeUndefined();
     expect(listedRegion?.sourceHeight).toBeUndefined();
   }, 15_000);
+
+  it("persists embedded raster images as assets and hydrates object URLs", async () => {
+    await upsertProject(makeAssetProject("asset-project"));
+
+    const raw = await readRawProject("asset-project");
+    expect(raw?.layers[0]?.assetId).toBeDefined();
+    expect(raw?.layers[0]?.sourceUri).toBeUndefined();
+    expect(await readStoreCount(ASSETS_STORE)).toBe(1);
+    expect(await readStoreCount(ASSET_LINKS_STORE)).toBe(1);
+
+    const loaded = await getProjectById("asset-project");
+    expect(loaded?.layers[0]?.sourceUri).toMatch(/^blob:test-/);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("duplicates projects with new ids while reusing persisted asset content", async () => {
+    await upsertProject(makeAssetProject("source-project"));
+    const copy = await duplicateProject("source-project");
+
+    expect(copy?.id).not.toBe("source-project");
+    expect(copy?.title).toBe("source-project Copy");
+    expect(copy?.layers[0]?.id).not.toBe("image-1");
+    expect(await readStoreCount(PROJECTS_STORE)).toBe(2);
+    expect(await readStoreCount(ASSETS_STORE)).toBe(1);
+    expect(await readStoreCount(ASSET_LINKS_STORE)).toBe(2);
+  });
+
+  it("deletes projects and cleans orphaned assets", async () => {
+    await upsertProject(makeAssetProject("delete-project"));
+    expect(await readStoreCount(ASSETS_STORE)).toBe(1);
+
+    await deleteProject("delete-project");
+
+    expect(await getProjectById("delete-project")).toBeNull();
+    expect(await readStoreCount(PROJECTS_STORE)).toBe(0);
+    expect(await readStoreCount(ASSET_LINKS_STORE)).toBe(0);
+    expect(await readStoreCount(ASSETS_STORE)).toBe(0);
+  });
+
+  it("saveProjects prunes projects not in the replacement list", async () => {
+    const keep = makeAssetProject("keep-project");
+    const drop = makeAssetProject("drop-project", "data:image/png;base64,ZHJvcA==");
+    await upsertProject(keep);
+    await upsertProject(drop);
+
+    await saveProjects([{ ...keep, title: "kept" }]);
+
+    const projects = await loadProjects();
+    expect(projects.map((project) => project.id)).toEqual(["keep-project"]);
+    expect(projects[0]?.title).toBe("kept");
+    expect(await readStoreCount(PROJECTS_STORE)).toBe(1);
+    expect(await readStoreCount(ASSET_LINKS_STORE)).toBe(1);
+    expect(await readStoreCount(ASSETS_STORE)).toBe(1);
+  });
 });

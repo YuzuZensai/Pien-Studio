@@ -35,12 +35,12 @@ export function renderLayerWithEffects(
   // The first effect owns the full layer render (draws base image + applies itself)
   const first = activeEffects[0];
   const firstRenderer = effectRendererRegistry.get(first.kind);
-  firstRenderer?.renderLayer(context, first as never);
+  firstRenderer?.renderLayer(context, first);
 
   // Subsequent effects render on top (overlay only, no re-draw of base)
   for (let i = 1; i < activeEffects.length; i++) {
     const effect = activeEffects[i];
     const renderer = effectRendererRegistry.get(effect.kind);
-    renderer?.render(context, effect as never);
+    renderer?.render(context, effect);
   }
 }

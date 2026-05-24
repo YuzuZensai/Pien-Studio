@@ -47,6 +47,13 @@ describe("hasProjectChanged", () => {
     expect(hasProjectChanged(a, b)).toBe(true);
   });
 
+  it("detects visibility changes", () => {
+    const a = makeProject();
+    const b = makeProject();
+    b.layers[0].visible = false;
+    expect(hasProjectChanged(a, b)).toBe(true);
+  });
+
   it("treats missing optional fields and undefined as equal", () => {
     const a = makeProject();
     const b = makeProject();

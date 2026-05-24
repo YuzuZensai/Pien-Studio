@@ -1,5 +1,14 @@
 import { normalizeProject } from "@pien-studio/editor-core";
 import { ProjectSchema, type Layer, type Project } from "@pien-studio/types";
+import {
+  buildAssetLinks,
+  buildAssetRecord,
+  chooseReusableAsset,
+  inferMimeType,
+  isBinaryLayer,
+  makeLinkId,
+  stripEmbeddedSourceUri,
+} from "./asset-records";
 
 const DB_NAME = "pien.db";
 const DB_VERSION = 4;
@@ -95,20 +104,6 @@ async function hashBlob(blob: Blob): Promise<string> {
   return Array.from(new Uint8Array(buffer)).slice(0, 64).join("-");
 }
 
-function makeLinkId(projectId: string, layerId: string): string {
-  return `${projectId}:${layerId}`;
-}
-
-function isBinaryLayer(layer: Layer): boolean {
-  return layer.type === "raster" || layer.type === "sticker";
-}
-
-function inferMimeType(layer: Layer): string {
-  if (layer.sourceUri?.startsWith("data:image/png")) return "image/png";
-  if (layer.sourceUri?.startsWith("data:image/webp")) return "image/webp";
-  return "image/jpeg";
-}
-
 async function putAssetFromLayer(assetStore: IDBObjectStore, layer: Layer): Promise<string | undefined> {
   if (!isBinaryLayer(layer)) return layer.assetId;
 
@@ -117,22 +112,21 @@ async function putAssetFromLayer(assetStore: IDBObjectStore, layer: Layer): Prom
     const hash = await hashBlob(blob);
     const hashIndex = assetStore.index(ASSETS_BY_HASH_INDEX);
     const matching = (await requestToPromise(hashIndex.getAll(hash))) as AssetRecord[];
-    const reusable = matching.find((asset) => asset.blob.size === blob.size);
+    const reusable = chooseReusableAsset(matching, blob);
     const now = new Date().toISOString();
-    const id = layer.assetId ?? reusable?.id ?? crypto.randomUUID();
+    const record = buildAssetRecord({
+      existingId: layer.assetId,
+      reusable,
+      fallbackId: crypto.randomUUID(),
+      mimeType: blob.type || inferMimeType(layer),
+      blob,
+      hash,
+      now,
+    });
 
-    await requestToPromise(
-      assetStore.put({
-        id,
-        mimeType: blob.type || inferMimeType(layer),
-        blob,
-        hash,
-        createdAt: reusable?.createdAt ?? now,
-        updatedAt: now,
-      } satisfies AssetRecord),
-    );
+    await requestToPromise(assetStore.put(record satisfies AssetRecord));
 
-    return id;
+    return record.id;
   }
 
   return layer.assetId;
@@ -170,21 +164,13 @@ async function syncLinksForProject(db: IDBDatabase, project: Project): Promise<S
   const existingMap = new Map(existing.map((link) => [link.id, link]));
   const now = new Date().toISOString();
 
-  const referenced = new Set<string>();
-  for (const layer of project.layers) {
-    if (!layer.assetId || !isBinaryLayer(layer)) continue;
-    const id = makeLinkId(project.id, layer.id);
-    referenced.add(layer.assetId);
+  const links = buildAssetLinks(project, now);
+  const referenced = new Set(links.map((link) => link.assetId));
+  for (const link of links) {
     await requestToPromise(
-      store.put({
-        id,
-        projectId: project.id,
-        layerId: layer.id,
-        assetId: layer.assetId,
-        updatedAt: now,
-      } satisfies AssetLinkRecord),
+      store.put(link satisfies AssetLinkRecord),
     );
-    existingMap.delete(id);
+    existingMap.delete(link.id);
   }
 
   const removedAssetIds = new Set<string>();
@@ -247,24 +233,23 @@ async function persistProject(db: IDBDatabase, project: Project): Promise<Projec
     const layer = layers[prepared.layerIndex];
     if (!layer) continue;
     const matching = (await requestToPromise(hashIndex.getAll(prepared.hash))) as AssetRecord[];
-    const reusable = matching.find((asset) => asset.blob.size === prepared.blob.size);
+    const reusable = chooseReusableAsset(matching, prepared.blob);
     const now = new Date().toISOString();
-    const id = layer.assetId ?? reusable?.id ?? crypto.randomUUID();
+    const record = buildAssetRecord({
+      existingId: layer.assetId,
+      reusable,
+      fallbackId: crypto.randomUUID(),
+      mimeType: prepared.mimeType,
+      blob: prepared.blob,
+      hash: prepared.hash,
+      now,
+    });
 
-    await requestToPromise(
-      assetStore.put({
-        id,
-        mimeType: prepared.mimeType,
-        blob: prepared.blob,
-        hash: prepared.hash,
-        createdAt: reusable?.createdAt ?? now,
-        updatedAt: now,
-      } satisfies AssetRecord),
-    );
+    await requestToPromise(assetStore.put(record satisfies AssetRecord));
 
     layers[prepared.layerIndex] = {
       ...layer,
-      assetId: id,
+      assetId: record.id,
       sourceUri: undefined,
     };
   }
@@ -275,9 +260,8 @@ async function persistProject(db: IDBDatabase, project: Project): Promise<Projec
     const assetId = await putAssetFromLayer(assetStore, layer);
     if (!assetId) continue;
     layers[index] = {
-      ...layer,
+      ...stripEmbeddedSourceUri(layer),
       assetId,
-      sourceUri: layer.sourceUri?.startsWith("data:image/") ? undefined : layer.sourceUri,
     };
   }
 
@@ -342,7 +326,11 @@ export function releaseProjectObjectUrls(project: Project, keepAssetIds?: Iterab
 export async function cleanupOrphanAssets(): Promise<number> {
   const db = await openDatabase();
   if (!db) return 0;
-  return cleanupOrphansInternal(db);
+  try {
+    return await cleanupOrphansInternal(db);
+  } finally {
+    db.close();
+  }
 }
 
 export function startAssetCleanupJob(intervalMs = 45_000): () => void {
@@ -357,16 +345,20 @@ export async function saveProjects(projects: Project[]): Promise<void> {
   const db = await openDatabase();
   if (!db) return;
 
-  const existing = await loadProjects();
-  const keep = new Set(projects.map((project) => project.id));
-  for (const project of existing) {
-    if (!keep.has(project.id)) {
-      await deleteProject(project.id);
+  try {
+    const existing = await loadProjects();
+    const keep = new Set(projects.map((project) => project.id));
+    for (const project of existing) {
+      if (!keep.has(project.id)) {
+        await deleteProject(project.id);
+      }
     }
-  }
 
-  for (const project of projects) {
-    await persistProject(db, project);
+    for (const project of projects) {
+      await persistProject(db, project);
+    }
+  } finally {
+    db.close();
   }
 }
 
@@ -374,55 +366,71 @@ export async function loadProjects(): Promise<Project[]> {
   const db = await openDatabase();
   if (!db) return [];
 
-  const tx = db.transaction(PROJECTS_STORE, "readonly");
-  const records = await requestToPromise(tx.objectStore(PROJECTS_STORE).getAll());
-  const parsed = (records as unknown[])
-    .map((record) => ProjectSchema.safeParse(record))
-    .filter((result) => result.success)
-    .map((result) => normalizeProject(result.data));
+  try {
+    const tx = db.transaction(PROJECTS_STORE, "readonly");
+    const records = await requestToPromise(tx.objectStore(PROJECTS_STORE).getAll());
+    const parsed = (records as unknown[])
+      .map((record) => ProjectSchema.safeParse(record))
+      .filter((result) => result.success)
+      .map((result) => normalizeProject(result.data));
 
-  const hydrated = await Promise.all(parsed.map((project) => hydrateProject(db, project)));
-  void cleanupOrphansInternal(db);
-  return hydrated.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const hydrated = await Promise.all(parsed.map((project) => hydrateProject(db, project)));
+    await cleanupOrphansInternal(db);
+    return hydrated.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  } finally {
+    db.close();
+  }
 }
 
 export async function getProjectById(projectId: string): Promise<Project | null> {
   const db = await openDatabase();
   if (!db) return null;
 
-  const tx = db.transaction(PROJECTS_STORE, "readonly");
-  const record = await requestToPromise(tx.objectStore(PROJECTS_STORE).get(projectId));
-  const parsed = ProjectSchema.safeParse(record);
-  if (!parsed.success) return null;
-  return hydrateProject(db, normalizeProject(parsed.data));
+  try {
+    const tx = db.transaction(PROJECTS_STORE, "readonly");
+    const record = await requestToPromise(tx.objectStore(PROJECTS_STORE).get(projectId));
+    const parsed = ProjectSchema.safeParse(record);
+    if (!parsed.success) return null;
+    return await hydrateProject(db, normalizeProject(parsed.data));
+  } finally {
+    db.close();
+  }
 }
 
 export async function upsertProject(project: Project): Promise<void> {
   const db = await openDatabase();
   if (!db) return;
-  await persistProject(db, { ...project, updatedAt: new Date().toISOString() });
+  try {
+    await persistProject(db, { ...project, updatedAt: new Date().toISOString() });
+  } finally {
+    db.close();
+  }
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
   const db = await openDatabase();
   if (!db) return;
 
-  const linksTx = db.transaction(ASSET_LINKS_STORE, "readwrite");
-  const linksStore = linksTx.objectStore(ASSET_LINKS_STORE);
-  const byProject = linksStore.index(LINKS_BY_PROJECT_INDEX);
-  const links = (await requestToPromise(byProject.getAll(projectId))) as AssetLinkRecord[];
-  for (const link of links) {
-    await requestToPromise(linksStore.delete(link.id));
-  }
-  await new Promise<void>((resolve, reject) => {
-    linksTx.oncomplete = () => resolve();
-    linksTx.onerror = () => reject(linksTx.error);
-    linksTx.onabort = () => reject(linksTx.error);
-  });
+  try {
+    const linksTx = db.transaction(ASSET_LINKS_STORE, "readwrite");
+    const linksStore = linksTx.objectStore(ASSET_LINKS_STORE);
+    const byProject = linksStore.index(LINKS_BY_PROJECT_INDEX);
+    const links = (await requestToPromise(byProject.getAll(projectId))) as AssetLinkRecord[];
+    for (const link of links) {
+      await requestToPromise(linksStore.delete(link.id));
+    }
+    await new Promise<void>((resolve, reject) => {
+      linksTx.oncomplete = () => resolve();
+      linksTx.onerror = () => reject(linksTx.error);
+      linksTx.onabort = () => reject(linksTx.error);
+    });
 
-  const projectTx = db.transaction(PROJECTS_STORE, "readwrite");
-  await requestToPromise(projectTx.objectStore(PROJECTS_STORE).delete(projectId));
-  await cleanupOrphansInternal(db, links.map((link) => link.assetId));
+    const projectTx = db.transaction(PROJECTS_STORE, "readwrite");
+    await requestToPromise(projectTx.objectStore(PROJECTS_STORE).delete(projectId));
+    await cleanupOrphansInternal(db, links.map((link) => link.assetId));
+  } finally {
+    db.close();
+  }
 }
 
 export async function duplicateProject(projectId: string): Promise<Project | null> {

@@ -136,7 +136,7 @@ function renderLayer(context: EffectRenderContext, effect: FaceBlurEffect) {
   ctx.drawImage(sourceCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height, 0, 0, targetWidth, targetHeight);
 }
 
-export const faceBlurRenderer: EffectRenderer<FaceBlurEffect> = {
+export const faceBlurRenderer: EffectRenderer = {
   kind: "face-blur",
   render: ({ ctx, image, targetWidth, targetHeight }, effect) => {
     renderRegions(ctx, image, effect, targetWidth, targetHeight);

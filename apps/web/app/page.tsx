@@ -30,9 +30,15 @@ export default function HomePage() {
   }, []);
 
   React.useEffect(() => {
+    let canceled = false;
     hydrate();
-    void refreshProjects();
-  }, [hydrate, refreshProjects]);
+    loadProjects().then((loadedProjects) => {
+      if (!canceled) setProjects(loadedProjects);
+    });
+    return () => {
+      canceled = true;
+    };
+  }, [hydrate]);
 
   function openProject(project: Project) {
     setProject(project);

@@ -231,9 +231,7 @@ export function CanvasRenderer({
     faceOverlayLayerId,
     layers,
     tool,
-    viewport.scale,
-    viewport.x,
-    viewport.y,
+    viewport,
   ]);
 
   return (

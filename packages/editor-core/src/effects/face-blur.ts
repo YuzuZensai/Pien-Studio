@@ -17,7 +17,7 @@ function normalizeFaceBlur(effect: FaceBlurEffect): FaceBlurEffect {
   };
 }
 
-export const faceBlurDefinition: EffectDefinition<FaceBlurEffect> = {
+export const faceBlurDefinition: EffectDefinition = {
   kind: "face-blur",
-  normalize: normalizeFaceBlur,
+  normalize: (effect) => normalizeFaceBlur(effect),
 };
