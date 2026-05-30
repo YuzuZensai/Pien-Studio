@@ -28,7 +28,10 @@ export function useTranslations() {
   const locale = useUiStore((s) => s.locale);
   const msg = messages[locale] ?? messages.en;
 
-  function t(key: TranslationKey, params?: Record<string, string | number>): string {
+  function t(
+    key: TranslationKey,
+    params?: Record<string, string | number>,
+  ): string {
     let value = getNestedValue(msg as unknown as Record<string, unknown>, key);
     if (params) {
       Object.entries(params).forEach(([k, v]) => {

@@ -7,7 +7,9 @@ export function surfaceClass(isDark: boolean): string {
 }
 
 export function mutedSurfaceClass(isDark: boolean): string {
-  return isDark ? "border-white/10 bg-[#23252a]" : "border-black/10 bg-[#f7f8fa]";
+  return isDark
+    ? "border-white/10 bg-[#23252a]"
+    : "border-black/10 bg-[#f7f8fa]";
 }
 
 export function subtleButtonClass(isDark: boolean): string {
@@ -29,7 +31,10 @@ export function dividerClass(isDark: boolean): string {
 }
 
 export function panelClass(isDark: boolean): string {
-  return cx("rounded border p-3", isDark ? "border-white/10 bg-[#2a2c31]" : "border-black/10 bg-white");
+  return cx(
+    "rounded border p-3",
+    isDark ? "border-white/10 bg-[#2a2c31]" : "border-black/10 bg-white",
+  );
 }
 
 export function panelTitleClass(isDark: boolean): string {
@@ -41,5 +46,7 @@ export function panelCounterClass(isDark: boolean): string {
 }
 
 export function panelInsetClass(isDark: boolean): string {
-  return isDark ? "border-white/10 bg-[#24262b]" : "border-black/10 bg-[#f6f7f9]";
+  return isDark
+    ? "border-white/10 bg-[#24262b]"
+    : "border-black/10 bg-[#f6f7f9]";
 }

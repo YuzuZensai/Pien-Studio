@@ -9,6 +9,7 @@
     "jsx": "preserve",
     "paths": {
       "@pien-studio/types": ["./packages/types/src/index.ts"],
+      "@pien-studio/contracts": ["./packages/contracts/src/index.ts"],
       "@pien-studio/editor-core": ["./packages/editor-core/src/index.ts"],
       "@pien-studio/storage": ["./packages/storage/src/index.ts"],
       "@pien-studio/ui/*": ["./packages/ui/src/*"]

@@ -1,4 +1,9 @@
-import type { Layer, Project } from "@pien-studio/types";
+import {
+  getAssetRefId,
+  getLayerRuntimeSource,
+  type Layer,
+  type Project,
+} from "@pien-studio/types";
 
 export type AssetRecordInput = {
   existingId?: string;
@@ -27,12 +32,16 @@ export function isBinaryLayer(layer: Layer): boolean {
 }
 
 export function inferMimeType(layer: Layer): string {
-  if (layer.sourceUri?.startsWith("data:image/png")) return "image/png";
-  if (layer.sourceUri?.startsWith("data:image/webp")) return "image/webp";
+  const sourceUri = getLayerRuntimeSource(layer);
+  if (sourceUri?.startsWith("data:image/png")) return "image/png";
+  if (sourceUri?.startsWith("data:image/webp")) return "image/webp";
   return "image/jpeg";
 }
 
-export function chooseReusableAsset<T extends { blob: Blob }>(assets: T[], blob: Blob): T | undefined {
+export function chooseReusableAsset<T extends { blob: Blob }>(
+  assets: T[],
+  blob: Blob,
+): T | undefined {
   return assets.find((asset) => asset.blob.size === blob.size);
 }
 
@@ -47,25 +56,41 @@ export function buildAssetRecord(input: AssetRecordInput) {
   };
 }
 
-export function stripEmbeddedSourceUri(layer: Layer): Layer {
+export function stripRuntimeSource(layer: Layer): Layer {
+  if (layer.type !== "raster" && layer.type !== "sticker") return layer;
   return {
     ...layer,
-    sourceUri: layer.sourceUri?.startsWith("data:image/") ? undefined : layer.sourceUri,
+    runtimeSourceUri: undefined,
   };
 }
 
-export function buildAssetLinks(project: Project, updatedAt: string): AssetLinkRecordInput[] {
+export function buildAssetLinks(
+  project: Project,
+  updatedAt: string,
+): AssetLinkRecordInput[] {
   return project.layers
-    .filter((layer) => layer.assetId && isBinaryLayer(layer))
+    .filter(
+      (layer) => getAssetRefId(getLayerAsset(layer)) && isBinaryLayer(layer),
+    )
     .map((layer) => ({
       id: makeLinkId(project.id, layer.id),
       projectId: project.id,
       layerId: layer.id,
-      assetId: layer.assetId as string,
+      assetId: getAssetRefId(getLayerAsset(layer)) as string,
       updatedAt,
     }));
 }
 
 export function collectProjectAssetIds(project: Project): Set<string> {
-  return new Set(buildAssetLinks(project, new Date(0).toISOString()).map((link) => link.assetId));
+  return new Set(
+    buildAssetLinks(project, new Date(0).toISOString()).map(
+      (link) => link.assetId,
+    ),
+  );
+}
+
+function getLayerAsset(layer: Layer) {
+  return layer.type === "raster" || layer.type === "sticker"
+    ? layer.asset
+    : undefined;
 }

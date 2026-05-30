@@ -1,23 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DeviceSessionSchema, ProjectFileSchema, ProjectSchema } from "./index";
+import { ProjectFileSchema, ProjectSchema } from "./index";
 
 describe("types schemas", () => {
-  it("accepts valid device session payload", () => {
-    const result = DeviceSessionSchema.safeParse({
-      deviceId: "abcd1234",
-      locale: "ja",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("rejects unknown locale", () => {
-    const result = DeviceSessionSchema.safeParse({
-      deviceId: "abcd1234",
-      locale: "fr",
-    });
-    expect(result.success).toBe(false);
-  });
-
   it("validates project shape", () => {
     const result = ProjectSchema.safeParse({
       id: "p1",
@@ -35,7 +19,7 @@ describe("types schemas", () => {
     const now = new Date().toISOString();
     const result = ProjectFileSchema.safeParse({
       format: "pien.project",
-      version: 1,
+      version: 2,
       exportedAt: now,
       app: { name: "pien.studio", platform: "web" },
       project: {

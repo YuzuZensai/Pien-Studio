@@ -9,8 +9,6 @@ export type EffectRenderContext = {
 
 export type EffectRenderer = {
   kind: LayerEffect["kind"];
-  /** Renders the effect onto the canvas. Called after the base image is drawn. */
   render: (context: EffectRenderContext, effect: LayerEffect) => void;
-  /** Renders the full layer (image + effect). Called instead of a plain drawImage. */
   renderLayer: (context: EffectRenderContext, effect: LayerEffect) => void;
 };

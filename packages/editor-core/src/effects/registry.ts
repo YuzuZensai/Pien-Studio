@@ -12,7 +12,9 @@ const effectRegistry = new Map<string, EffectDefinition>(
   definitions.map((def) => [def.kind, def]),
 );
 
-export function getEffectDefinition(kind: string): EffectDefinition | undefined {
+export function getEffectDefinition(
+  kind: string,
+): EffectDefinition | undefined {
   return effectRegistry.get(kind);
 }
 

@@ -4,13 +4,20 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorCanvasStage } from "./editor-canvas-stage";
 
 vi.mock("../canvas-renderer", () => ({
-  CanvasRenderer: ({ onContextMenu }: { onContextMenu?: (x: number, y: number) => void }) => (
+  CanvasRenderer: ({
+    onContextMenu,
+  }: {
+    onContextMenu?: (x: number, y: number) => void;
+  }) =>
     React.createElement(
       "button",
-      { type: "button", "data-testid": "canvas-renderer", onClick: () => onContextMenu?.(10, 12) },
+      {
+        type: "button",
+        "data-testid": "canvas-renderer",
+        onClick: () => onContextMenu?.(10, 12),
+      },
       "canvas",
-    )
-  ),
+    ),
 }));
 
 describe("EditorCanvasStage", () => {

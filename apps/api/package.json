@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pien-studio/types": "workspace:*",
+    "@pien-studio/contracts": "workspace:*",
     "elysia": "^1.1.25",
     "zod": "^4.4.3"
   },

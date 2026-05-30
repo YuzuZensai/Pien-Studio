@@ -1,13 +1,22 @@
-import { PRESET_CANVAS_SIZES, type AspectRatio, type Project } from "@pien-studio/types";
+import {
+  PRESET_CANVAS_SIZES,
+  type AspectRatio,
+  type Project,
+} from "@pien-studio/types";
 
 const DEFAULT_ASPECT: AspectRatio = "4:5";
 
 function defaultCanvas(aspect: AspectRatio) {
-  const preset = PRESET_CANVAS_SIZES.find((p) => p.value === aspect) ?? PRESET_CANVAS_SIZES[1];
+  const preset =
+    PRESET_CANVAS_SIZES.find((p) => p.value === aspect) ??
+    PRESET_CANVAS_SIZES[1];
   return { width: preset.width, height: preset.height, unit: "px" as const };
 }
 
-export function createProject(title: string, aspect: AspectRatio = DEFAULT_ASPECT): Project {
+export function createProject(
+  title: string,
+  aspect: AspectRatio = DEFAULT_ASPECT,
+): Project {
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(),

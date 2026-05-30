@@ -53,7 +53,10 @@ export function useEditorBindings() {
   );
 
   const selectedLayer = React.useMemo(
-    () => state.project.layers.find((layer) => layer.id === state.selectedLayerId) ?? null,
+    () =>
+      state.project.layers.find(
+        (layer) => layer.id === state.selectedLayerId,
+      ) ?? null,
     [state.project.layers, state.selectedLayerId],
   );
 

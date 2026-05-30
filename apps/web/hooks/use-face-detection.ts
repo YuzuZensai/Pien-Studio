@@ -26,8 +26,8 @@ export type FacePreview = {
 type SelectedImageLayer = {
   id: string;
   sourceUri: string;
-  width?: number;
-  height?: number;
+  width: number;
+  height: number;
 };
 
 type UseFaceDetectionOptions = {
@@ -37,11 +37,7 @@ type UseFaceDetectionOptions = {
 };
 
 export function useFaceDetection(options: UseFaceDetectionOptions) {
-  const {
-    tool,
-    selectedImageLayer,
-    activeLayerStillSelected,
-  } = options;
+  const { tool, selectedImageLayer, activeLayerStillSelected } = options;
   const selectedImageLayerId = selectedImageLayer?.id ?? null;
   const selectedImageSourceUri = selectedImageLayer?.sourceUri ?? null;
   const selectedImageWidth = selectedImageLayer?.width;

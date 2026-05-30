@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorMobileSection } from "./editor-mobile-section";
 
 vi.mock("../canvas-renderer", () => ({
-  CanvasRenderer: () => React.createElement("div", { "data-testid": "canvas-renderer" }),
+  CanvasRenderer: () =>
+    React.createElement("div", { "data-testid": "canvas-renderer" }),
 }));
 
 describe("EditorMobileSection", () => {
@@ -17,7 +18,17 @@ describe("EditorMobileSection", () => {
         layers: [],
         selectedLayerId: null,
         tool: "face",
-        faceDetections: [{ x: 1, y: 1, width: 10, height: 10, label: "f", sourceWidth: 100, sourceHeight: 100 }],
+        faceDetections: [
+          {
+            x: 1,
+            y: 1,
+            width: 10,
+            height: 10,
+            label: "f",
+            sourceWidth: 100,
+            sourceHeight: 100,
+          },
+        ],
         faceOverlayLayerId: null,
         faceStatus: "idle",
         faceBlurPreview: null,

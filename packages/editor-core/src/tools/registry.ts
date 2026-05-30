@@ -1,8 +1,4 @@
-export type ToolInteractionMode =
-  | "select"    // can select and drag layers
-  | "pan"       // pans the viewport, no layer interaction
-  | "paint"     // pixel-level tool, fires onLayerClick with canvas coords
-  | "annotate"; // select-only, no drag (eg. face-blur region picking)
+export type ToolInteractionMode = "select" | "pan" | "paint" | "annotate";
 
 export type ToolDefinition = {
   id: string;

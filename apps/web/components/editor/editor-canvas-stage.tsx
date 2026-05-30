@@ -69,7 +69,9 @@ export function EditorCanvasStage(props: EditorCanvasStageProps) {
   } = props;
 
   return (
-    <div className={`h-full overflow-hidden p-4 ${isDark ? "bg-[#1e1f23]" : "bg-[#f2f4f8]"}`}>
+    <div
+      className={`h-full overflow-hidden p-4 ${isDark ? "bg-[#1e1f23]" : "bg-[#f2f4f8]"}`}
+    >
       <div
         className="flex h-full items-center justify-center"
         style={{

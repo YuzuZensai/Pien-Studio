@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "fake-indexeddb/auto";
-import { deleteProject, duplicateProject, getProjectById, loadProjects, saveProjects, upsertProject } from "./index";
+import {
+  deleteProject,
+  duplicateProject,
+  getProjectById,
+  loadProjects,
+  saveProjects,
+  upsertProject,
+} from "./index";
 import type { Project } from "@pien-studio/types";
 
 const DB_NAME = "pien.db";
@@ -23,8 +30,12 @@ function ensureSchema(db: IDBDatabase) {
   }
 
   if (!db.objectStoreNames.contains(ASSET_LINKS_STORE)) {
-    const linksStore = db.createObjectStore(ASSET_LINKS_STORE, { keyPath: "id" });
-    linksStore.createIndex(LINKS_BY_PROJECT_INDEX, "projectId", { unique: false });
+    const linksStore = db.createObjectStore(ASSET_LINKS_STORE, {
+      keyPath: "id",
+    });
+    linksStore.createIndex(LINKS_BY_PROJECT_INDEX, "projectId", {
+      unique: false,
+    });
     linksStore.createIndex(LINKS_BY_ASSET_INDEX, "assetId", { unique: false });
   }
 }
@@ -55,7 +66,9 @@ async function readRawProject(projectId: string): Promise<Project | undefined> {
   openRequest.onupgradeneeded = () => ensureSchema(openRequest.result);
   const db = await requestToPromise(openRequest);
   const tx = db.transaction(PROJECTS_STORE, "readonly");
-  const record = (await requestToPromise(tx.objectStore(PROJECTS_STORE).get(projectId))) as Project | undefined;
+  const record = (await requestToPromise(
+    tx.objectStore(PROJECTS_STORE).get(projectId),
+  )) as Project | undefined;
   db.close();
   return record;
 }
@@ -92,6 +105,7 @@ function makeMalformedProject(id: string): Project {
       {
         id: "layer-1",
         type: "raster",
+        asset: null,
         x: 10,
         y: 10,
         width: 10.4,
@@ -119,6 +133,7 @@ function makeFaceBlurProject(id: string): Project {
       {
         id: "image-faceblur",
         type: "raster",
+        asset: null,
         x: 30,
         y: 40,
         width: 600,
@@ -141,7 +156,10 @@ function makeFaceBlurProject(id: string): Project {
   };
 }
 
-function makeAssetProject(id: string, sourceUri = "data:image/png;base64,aGVsbG8="): Project {
+function makeAssetProject(
+  id: string,
+  sourceUri = "data:image/png;base64,aGVsbG8=",
+): Project {
   const now = new Date().toISOString();
   return {
     id,
@@ -154,7 +172,7 @@ function makeAssetProject(id: string, sourceUri = "data:image/png;base64,aGVsbG8
       {
         id: "image-1",
         type: "raster",
-        sourceUri,
+        asset: { kind: "inline", uri: sourceUri },
         x: 0,
         y: 0,
         width: 10,
@@ -172,7 +190,10 @@ function makeAssetProject(id: string, sourceUri = "data:image/png;base64,aGVsbG8
 describe("storage read flows", () => {
   beforeEach(async () => {
     await resetDatabase();
-    vi.spyOn(URL, "createObjectURL").mockImplementation((obj: Blob | MediaSource) => `blob:test-${"size" in obj ? obj.size : "media"}`);
+    vi.spyOn(URL, "createObjectURL").mockImplementation(
+      (obj: Blob | MediaSource) =>
+        `blob:test-${"size" in obj ? obj.size : "media"}`,
+    );
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
   });
 
@@ -208,7 +229,9 @@ describe("storage read flows", () => {
     await seedProject(source);
 
     const loaded = await getProjectById(source.id);
-    const effect = loaded?.layers[0]?.effects.find((e) => e.kind === "face-blur");
+    const effect = loaded?.layers[0]?.effects.find(
+      (e) => e.kind === "face-blur",
+    );
     expect(effect).toBeDefined();
     const region = effect?.kind === "face-blur" ? effect.regions[0] : undefined;
     expect(region?.x).toBe(120);
@@ -216,8 +239,11 @@ describe("storage read flows", () => {
     expect(region?.sourceHeight).toBeUndefined();
 
     const listed = await loadProjects();
-    const listedEffect = listed.find((p) => p.id === source.id)?.layers[0]?.effects.find((e) => e.kind === "face-blur");
-    const listedRegion = listedEffect?.kind === "face-blur" ? listedEffect.regions[0] : undefined;
+    const listedEffect = listed
+      .find((p) => p.id === source.id)
+      ?.layers[0]?.effects.find((e) => e.kind === "face-blur");
+    const listedRegion =
+      listedEffect?.kind === "face-blur" ? listedEffect.regions[0] : undefined;
     expect(listedRegion?.width).toBe(180);
     expect(listedRegion?.sourceWidth).toBeUndefined();
     expect(listedRegion?.sourceHeight).toBeUndefined();
@@ -227,13 +253,23 @@ describe("storage read flows", () => {
     await upsertProject(makeAssetProject("asset-project"));
 
     const raw = await readRawProject("asset-project");
-    expect(raw?.layers[0]?.assetId).toBeDefined();
-    expect(raw?.layers[0]?.sourceUri).toBeUndefined();
+    expect(
+      raw?.layers[0]?.type === "raster" ? raw.layers[0].asset?.kind : undefined,
+    ).toBe("stored");
+    expect(
+      raw?.layers[0]?.type === "raster"
+        ? raw.layers[0].runtimeSourceUri
+        : undefined,
+    ).toBeUndefined();
     expect(await readStoreCount(ASSETS_STORE)).toBe(1);
     expect(await readStoreCount(ASSET_LINKS_STORE)).toBe(1);
 
     const loaded = await getProjectById("asset-project");
-    expect(loaded?.layers[0]?.sourceUri).toMatch(/^blob:test-/);
+    expect(
+      loaded?.layers[0]?.type === "raster"
+        ? loaded.layers[0].runtimeSourceUri
+        : undefined,
+    ).toMatch(/^blob:test-/);
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   });
 
@@ -263,7 +299,10 @@ describe("storage read flows", () => {
 
   it("saveProjects prunes projects not in the replacement list", async () => {
     const keep = makeAssetProject("keep-project");
-    const drop = makeAssetProject("drop-project", "data:image/png;base64,ZHJvcA==");
+    const drop = makeAssetProject(
+      "drop-project",
+      "data:image/png;base64,ZHJvcA==",
+    );
     await upsertProject(keep);
     await upsertProject(drop);
 

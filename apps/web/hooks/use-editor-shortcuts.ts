@@ -11,7 +11,10 @@ type UseEditorShortcutsOptions = {
 };
 
 function isEditableTarget(e: Event) {
-  return e.target instanceof HTMLElement && /^(input|textarea|select)$/i.test(e.target.tagName);
+  return (
+    e.target instanceof HTMLElement &&
+    /^(input|textarea|select)$/i.test(e.target.tagName)
+  );
 }
 
 export function useEditorShortcuts(options: UseEditorShortcutsOptions) {

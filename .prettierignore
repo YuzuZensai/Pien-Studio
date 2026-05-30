@@ -1,0 +1,12 @@
+node_modules
+.next
+.turbo
+coverage
+playwright-report
+test-results
+dist
+build
+out
+docs
+bun.lock
+next-env.d.ts

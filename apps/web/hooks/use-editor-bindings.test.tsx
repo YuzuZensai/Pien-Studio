@@ -11,7 +11,9 @@ describe("useEditorBindings", () => {
     const { result } = renderHook(() => useEditorBindings());
 
     expect(result.current.state.project.layers.length).toBe(1);
-    expect(result.current.state.selectedLayer?.id).toBe(result.current.state.selectedLayerId);
+    expect(result.current.state.selectedLayer?.id).toBe(
+      result.current.state.selectedLayerId,
+    );
     expect(typeof result.current.actions.undo).toBe("function");
   });
 });

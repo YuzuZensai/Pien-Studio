@@ -11,19 +11,32 @@ type Props = {
   onSetTool: (tool: EditorToolId) => void;
 };
 
-export function ToolRail({ controllers, selectedTool, isDark, icons, onSetTool }: Props) {
+export function ToolRail({
+  controllers,
+  selectedTool,
+  isDark,
+  icons,
+  onSetTool,
+}: Props) {
   return (
-    <aside className={`border-r p-2 ${isDark ? "border-white/10 bg-[#24262a]" : "border-black/10 bg-[#eceff3]"}`}>
+    <aside
+      className={`border-r p-2 ${isDark ? "border-white/10 bg-[#24262a]" : "border-black/10 bg-[#eceff3]"}`}
+    >
       <div className="flex flex-col gap-2">
         {controllers.map((controller) => {
           const Icon = icons[controller.id] ?? MousePointer2;
-          const isSelected = controller.kind === "mode" && controller.id === selectedTool;
+          const isSelected =
+            controller.kind === "mode" && controller.id === selectedTool;
           return (
             <button
               key={controller.id}
               type="button"
               title={controller.label}
-              onClick={() => (controller.kind === "mode" ? onSetTool(controller.id) : controller.run())}
+              onClick={() =>
+                controller.kind === "mode"
+                  ? onSetTool(controller.id)
+                  : controller.run()
+              }
               className={`rounded border p-2 text-[11px] font-medium ${
                 isSelected
                   ? "border-[var(--color-accent-strong)] bg-[var(--color-accent-strong)] text-white"

@@ -21,7 +21,7 @@ describe("api endpoints", () => {
   it("returns token for valid device payload", async () => {
     const app = createApp();
     const response = await app.handle(
-      new Request("http://localhost/auth/device", {
+      new Request("http://localhost/v1/auth/device", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ deviceId: "dev1234", locale: "en" }),
